@@ -23,7 +23,7 @@ EXAMPLES = {
     "Di luar taxonomy": "Lokasinya dekat stasiun dan harga promo murah.",
 }
 
-st.set_page_config(page_title="ALELDUL HoASA NLP App", page_icon="🏨", layout="wide")
+st.set_page_config(page_title="ALELDUL HoASA NLP App", layout="wide")
 
 
 @st.cache_resource(show_spinner="Memuat model...")
