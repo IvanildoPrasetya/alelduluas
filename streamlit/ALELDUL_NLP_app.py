@@ -83,7 +83,7 @@ def ner_summary(spans):
 
 def ml_summary(labels):
     if not labels:
-        return "Tidak ada label yang melewati threshold — review kemungkinan membahas hal di luar 7 aspek taxonomy atau terlalu umum."
+        return "Tidak ada label yang melewati threshold - review kemungkinan membahas hal di luar 7 aspek taxonomy atau terlalu umum."
     neg = [pretty(l) for l in labels if l.endswith("_NEG")]
     pos = [pretty(l) for l in labels if l.endswith("_POS")]
     msg = []
@@ -99,16 +99,16 @@ except Exception as exc:  # noqa: BLE001
     st.stop()
 
 st.title("ALELDUL — Analisis Review Hotel (HoASA)")
-st.caption("Multilabel Text Classification + Named Entity Recognition untuk 7 aspek hotel × polaritas POS/NEG | UAS Pemrosesan Bahasa Alami 2026/2027")
+st.caption("Multilabel Text Classification + Named Entity Recognition untuk 7 aspek hotel × polaritas POS/NEG")
 
 menu = st.sidebar.radio("Menu", ["Beranda", "Prediksi Multilabel", "Prediksi NER", "Integrated Analysis"])
 st.sidebar.markdown("---")
-st.sidebar.caption("Model dilatih pada gold dataset UTS (703 review train). Output adalah prediksi model dan dapat salah; lihat laporan untuk metrik test.")
+st.sidebar.caption("Model dilatih pada gold dataset UTS dengan 703 review train. Output adalah prediksi model dan dapat salah; lihat laporan untuk metrik test.")
 
 if menu == "Beranda":
     st.subheader("Tentang aplikasi")
-    st.write("Aplikasi memakai **dua model yang benar-benar dilatih** (bukan aturan/rule-based): (1) klasifikasi multilabel di level review, "
-             "(2) NER di level span yang menunjukkan bukti teks tiap aspek.")
+    st.write("Aplikasi memakai dua model yang benar-benar dilatih yaitu klasifikasi multilabel di level review, "
+             "dan NER di level span yang menunjukkan bukti teks tiap aspek.")
     c1, c2 = st.columns(2)
     mc = ML["config"]
     c1.markdown(f"**Model multilabel:** representasi `{mc['rep']}` + `{mc['mk']}` (C={mc['C']}), threshold = {ML['threshold']}")
