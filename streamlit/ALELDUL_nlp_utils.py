@@ -1,8 +1,3 @@
-"""Utilitas bersama ALELDUL (UAS PBA 2026/2027).
-
-Dipakai oleh notebook multilabel, notebook NER, dan aplikasi Streamlit supaya
-tokenisasi, konversi span<->BIO, dan fitur CRF identik antara training dan inference.
-"""
 import json
 import re
 from collections import Counter
@@ -23,7 +18,6 @@ TOKEN_RE = re.compile(r"\w+|[^\w\s]", re.UNICODE)
 NEGATION = {"tidak", "tdk", "ga", "gak", "nggak", "ngga", "kurang", "belum", "bukan", "tak", "gk", "enggak"}
 
 
-# ----------------------------------------------------------------------------- I/O
 def load_jsonl(path):
     with open(path, encoding="utf-8-sig") as f:
         return [json.loads(l) for l in f if l.strip()]
@@ -40,13 +34,8 @@ def normalize_for_dup(text):
     return re.sub(r"[^a-z0-9]+", " ", text.lower()).strip()
 
 
-# ----------------------------------------------------------------------------- split
 def make_split(rows, seed=SEED, ratios=(0.70, 0.15, 0.15)):
-    """Split 70/15/15 dengan iterative (multilabel) stratification.
 
-    Review tanpa label diberi kolom pseudo 'NONE' agar tersebar ke ketiga split.
-    Mengembalikan dict {id: 'train'|'val'|'test'}; deterministik untuk seed yang sama.
-    """
     from iterstrat.ml_stratifiers import MultilabelStratifiedShuffleSplit
     Y = np.array([[int(l in r["labels"]) for l in LABELS] + [int(len(r["labels"]) == 0)] for r in rows])
     ids = np.array([r["id"] for r in rows])
@@ -63,7 +52,6 @@ def make_split(rows, seed=SEED, ratios=(0.70, 0.15, 0.15)):
     return split
 
 
-# ----------------------------------------------------------------------------- tokenisasi & BIO
 def tokenize(text):
     """Token = kata (\\w+) atau satu tanda baca. Mengembalikan list (token, start, end)."""
     return [(m.group(), m.start(), m.end()) for m in TOKEN_RE.finditer(text)]
@@ -79,11 +67,6 @@ def clean_span(text, start, end):
 
 
 def resolve_overlaps(entities, label_freq):
-    """Satu token hanya boleh punya satu label (guideline 6.1).
-
-    Prioritas: span lebih panjang, lalu label lebih langka di korpus, lalu posisi awal.
-    Mengembalikan (entities_terpilih, entities_dibuang).
-    """
     order = sorted(entities, key=lambda e: (-(e["end"] - e["start"]), label_freq[e["label"]], e["start"]))
     kept, dropped = [], []
     for e in order:
@@ -95,12 +78,6 @@ def resolve_overlaps(entities, label_freq):
 
 
 def spans_to_bio(text, entities):
-    """Konversi span karakter -> tag BIO level token.
-
-    Token dimasukkan ke span bila bertumpang dengan span. Mengembalikan
-    (tokens, tags, n_boundary_mismatch) dengan n_boundary_mismatch = jumlah batas span
-    yang jatuh di tengah token (untuk verifikasi alignment).
-    """
     toks = tokenize(text)
     tags = ["O"] * len(toks)
     mismatch = 0
@@ -117,7 +94,6 @@ def spans_to_bio(text, entities):
 
 
 def bio_to_spans(text, tags):
-    """Tag BIO (selaras dengan tokenize(text)) -> list span karakter."""
     toks = tokenize(text)
     spans, cur = [], None
     for (tok, s, t), tag in zip(toks, tags):
@@ -140,7 +116,6 @@ def bio_to_spans(text, tags):
     return spans
 
 
-# ----------------------------------------------------------------------------- fitur
 def _shape(w):
     return "".join("X" if c.isupper() else "x" if c.islower() else "d" if c.isdigit() else c for c in w)[:6]
 
@@ -186,7 +161,6 @@ def sent_features(tokens, level="rich"):
     return [token_features(tokens, i, level) for i in range(len(tokens))]
 
 
-# ----------------------------------------------------------------------------- evaluasi span
 def match_spans(gold, pred):
     """Klasifikasi tiap span gold/pred: exact, boundary, label, boundary+label, missed, spurious.
 
@@ -221,7 +195,6 @@ def match_spans(gold, pred):
 
 
 def relaxed_prf(all_gold, all_pred):
-    """Entity-level P/R/F1 'relaxed': label sama dan span bertumpang (satu-ke-satu)."""
     tp = fp = fn = 0
     for gold, pred in zip(all_gold, all_pred):
         m = match_spans(gold, pred)
@@ -233,10 +206,7 @@ def relaxed_prf(all_gold, all_pred):
     r = tp / (tp + fn) if tp + fn else 0.0
     return p, r, (2 * p * r / (p + r) if p + r else 0.0)
 
-
-# ----------------------------------------------------------------------------- inference NER
 def ner_predict(text, crf, level="rich"):
-    """Prediksi span NER untuk satu teks memakai model CRF. Mengembalikan (tokens, tags, spans)."""
     toks = [t for t, _, _ in tokenize(text)]
     if not toks:
         return [], [], []
@@ -245,7 +215,6 @@ def ner_predict(text, crf, level="rich"):
 
 
 def consistency_category(ml_labels, ner_labels):
-    """Bandingkan himpunan label multilabel vs himpunan label dari span NER."""
     a, b = set(ml_labels), set(ner_labels)
     if a == b:
         return "konsisten"
