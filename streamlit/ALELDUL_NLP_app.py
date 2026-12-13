@@ -99,7 +99,7 @@ except Exception as exc:
     st.stop()
 
 st.title("ALELDUL-Analisis Review Hotel dataset HoASA")
-st.caption("Multilabel Text Classification + Named Entity Recognition untuk 7 aspek hotel × polaritas POS/NEG")
+st.caption("Multilabel Text Classification dan Named Entity Recognition untuk 7 aspek hotel × polaritas Positif/Negatif")
 
 menu = st.sidebar.radio("Menu", ["Beranda", "Prediksi Multilabel", "Prediksi NER", "Integrated Analysis"])
 st.sidebar.markdown("---")
