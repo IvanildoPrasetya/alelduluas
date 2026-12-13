@@ -1,0 +1,15 @@
+streamlit>=1.30
+numpy
+pandas
+scikit-learn
+scipy
+joblib
+sklearn-crfsuite
+python-crfsuite
+seqeval
+iterative-stratification
+matplotlib
+seaborn
+nbformat
+nbconvert
+ipykernel
