@@ -1,9 +1,3 @@
-"""ALELDUL — Aplikasi Streamlit UAS PBA 2026/2027.
-
-Prediksi Multilabel + NER untuk review hotel (HoASA). Memuat model yang benar-benar dilatih di notebook:
-  models/ALELDUL_best_multilabel_model.joblib  dan  models/ALELDUL_best_NER_model.joblib
-Jalankan:  streamlit run ALELDUL_NLP_app.py   (dari folder streamlit/)
-"""
 import html
 import sys
 from pathlib import Path
@@ -51,7 +45,6 @@ def pretty(label):
 
 
 def highlight(text, spans):
-    """Highlight span berdasarkan offset karakter; teks di-escape agar aman."""
     out, pos = [], 0
     for s in sorted(spans, key=lambda x: x["start"]):
         assert text[s["start"]:s["end"]] == s["text"], "offset tidak konsisten dengan teks"
@@ -112,7 +105,6 @@ menu = st.sidebar.radio("Menu", ["Beranda", "Prediksi Multilabel", "Prediksi NER
 st.sidebar.markdown("---")
 st.sidebar.caption("Model dilatih pada gold dataset UTS (703 review train). Output adalah prediksi model dan dapat salah; lihat laporan untuk metrik test.")
 
-# ------------------------------------------------------------------ Beranda
 if menu == "Beranda":
     st.subheader("Tentang aplikasi")
     st.write("Aplikasi memakai **dua model yang benar-benar dilatih** (bukan aturan/rule-based): (1) klasifikasi multilabel di level review, "
@@ -129,7 +121,6 @@ if menu == "Beranda":
     st.dataframe(pd.DataFrame({"Aspek": ASPECTS, "Label positif": [f"{a}_POS" for a in ASPECTS], "Label negatif": [f"{a}_NEG" for a in ASPECTS]}), hide_index=True)
     st.info("Label sangat langka (`LINEN_POS`, `ODOR_POS`) hampir tidak pernah terprediksi karena hanya 6 dan 3 contoh pada gold dataset.")
 
-# ------------------------------------------------------------------ Multilabel
 elif menu == "Prediksi Multilabel":
     st.subheader("Prediksi Multilabel")
     text = text_input("ml")
@@ -154,7 +145,6 @@ elif menu == "Prediksi Multilabel":
             st.markdown("**Interpretasi:** " + ml_summary(labels))
             st.caption(f"Skor = {'probabilitas model' if is_prob else 'jarak ke hyperplane (bukan probabilitas)'}; threshold = {thr}.")
 
-# ------------------------------------------------------------------ NER
 elif menu == "Prediksi NER":
     st.subheader("Prediksi NER (span aspek + polaritas)")
     text = text_input("ner")
@@ -174,7 +164,6 @@ elif menu == "Prediksi NER":
                 st.dataframe(pd.DataFrame({"token": toks, "tag": tags}).T)
     st.caption("Warna = aspek; tanda + / − = polaritas. Batas span dapat berbeda dari anotasi manusia (agreement strict antarannotator UTS ≈ 0,46).")
 
-# ------------------------------------------------------------------ Integrated
 else:
     st.subheader("Integrated Analysis — Multilabel + NER pada teks yang sama")
     text = text_input("int")
