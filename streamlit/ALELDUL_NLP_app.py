@@ -94,11 +94,11 @@ def ml_summary(labels):
 
 try:
     ML, NER = load_models()
-except Exception as exc:  # noqa: BLE001
+except Exception as exc:
     st.error(f"Model tidak dapat dimuat dari {MODELS}. Jalankan notebook modeling terlebih dahulu. Detail: {exc}")
     st.stop()
 
-st.title("ALELDUL — Analisis Review Hotel (HoASA)")
+st.title("ALELDUL-Analisis Review Hotel dataset HoASA")
 st.caption("Multilabel Text Classification + Named Entity Recognition untuk 7 aspek hotel × polaritas POS/NEG")
 
 menu = st.sidebar.radio("Menu", ["Beranda", "Prediksi Multilabel", "Prediksi NER", "Integrated Analysis"])
