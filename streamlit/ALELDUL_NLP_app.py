@@ -165,7 +165,7 @@ elif menu == "Prediksi NER":
     st.caption("Warna = aspek; tanda + / − = polaritas. Batas span dapat berbeda dari anotasi manusia (agreement strict antarannotator UTS ≈ 0,46).")
 
 else:
-    st.subheader("Integrated Analysis — Multilabel + NER pada teks yang sama")
+    st.subheader("Integrated Analysis (Multilabel + NER pada teks yang sama)")
     text = text_input("int")
     if st.button("Analisis", type="primary", key="btn_int"):
         if not text:
