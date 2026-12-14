@@ -1,5 +1,5 @@
 import html
-import sys
+import re
 from pathlib import Path
 
 import joblib
@@ -8,10 +8,16 @@ import pandas as pd
 import streamlit as st
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
-from ALELDUL_nlp_utils import ASPECTS, LABELS, consistency_category, ner_predict  # noqa: E402
 
-MODELS = HERE.parent / "models"
+
+def _find_models_dir():
+    for base in (HERE, HERE.parent, HERE.parent.parent):
+        if (base / "models" / "ALELDUL_best_multilabel_model.joblib").exists():
+            return base / "models"
+    return HERE.parent / "models"
+
+
+MODELS = _find_models_dir()
 MAX_CHARS = 3000
 ASPECT_COLORS = {"FACILITY": "#a5d8ff", "CLEANLINESS": "#b2f2bb", "LINEN": "#ffd8a8", "SERVICE": "#d0bfff",
                  "ODOR": "#ffc9c9", "ROOM_CONDITION": "#fff3bf", "BREAKFAST": "#99e9f2"}
@@ -22,6 +28,112 @@ EXAMPLES = {
     "Sarapan & linen": "Sarapannya enak dan bervariasi, tetapi handuk kotor dan sprei bau apek.",
     "Di luar taxonomy": "Lokasinya dekat stasiun dan harga promo murah.",
 }
+
+LABELS = [
+    "FACILITY_POS", "FACILITY_NEG", "CLEANLINESS_POS", "CLEANLINESS_NEG",
+    "LINEN_POS", "LINEN_NEG", "SERVICE_POS", "SERVICE_NEG",
+    "ODOR_POS", "ODOR_NEG", "ROOM_CONDITION_POS", "ROOM_CONDITION_NEG",
+    "BREAKFAST_POS", "BREAKFAST_NEG",
+]
+ASPECTS = ["FACILITY", "CLEANLINESS", "LINEN", "SERVICE", "ODOR", "ROOM_CONDITION", "BREAKFAST"]
+TOKEN_RE = re.compile(r"\w+|[^\w\s]", re.UNICODE)
+NEGATION = {"tidak", "tdk", "ga", "gak", "nggak", "ngga", "kurang", "belum", "bukan", "tak", "gk", "enggak"}
+
+
+def tokenize(text):
+    """Token = kata (\\w+) atau satu tanda baca. Mengembalikan list (token, start, end)."""
+    return [(m.group(), m.start(), m.end()) for m in TOKEN_RE.finditer(text)]
+
+
+def bio_to_spans(text, tags):
+    """Tag BIO (selaras dengan tokenize(text)) -> list span karakter."""
+    toks = tokenize(text)
+    spans, cur = [], None
+    for (tok, s, t), tag in zip(toks, tags):
+        if tag == "O":
+            if cur:
+                spans.append(cur)
+                cur = None
+            continue
+        prefix, lab = tag.split("-", 1)
+        if prefix == "B" or cur is None or cur["label"] != lab:
+            if cur:
+                spans.append(cur)
+            cur = {"label": lab, "start": s, "end": t}
+        else:
+            cur["end"] = t
+    if cur:
+        spans.append(cur)
+    for sp in spans:
+        sp["text"] = text[sp["start"]:sp["end"]]
+    return spans
+
+
+def _shape(w):
+    return "".join("X" if c.isupper() else "x" if c.islower() else "d" if c.isdigit() else c for c in w)[:6]
+
+
+def token_features(tokens, i, level="rich"):
+    """Fitur token ke-i. level='basic' = fitur lokal; 'rich' = + konteks, klausa, negasi."""
+    w = tokens[i]
+    lw = w.lower()
+    f = {"bias": 1.0, "w": lw, "is_punct": not any(c.isalnum() for c in w)}
+    if level == "basic":
+        f.update({"suf3": lw[-3:], "pre3": lw[:3], "istitle": w.istitle(), "isdigit": w.isdigit()})
+        return f
+    f.update({
+        "suf2": lw[-2:], "suf3": lw[-3:], "pre2": lw[:2], "pre3": lw[:3],
+        "istitle": w.istitle(), "isupper": w.isupper(), "isdigit": w.isdigit(),
+        "has_nya": lw.endswith("nya"), "len": min(len(w), 12), "shape": _shape(w),
+        "BOS": i == 0, "EOS": i == len(tokens) - 1,
+        "is_neg": lw in NEGATION,
+    })
+    for d in (-2, -1, 1, 2):
+        j = i + d
+        if 0 <= j < len(tokens):
+            n = tokens[j].lower()
+            f[f"{d}:w"] = n
+            f[f"{d}:punct"] = not any(c.isalnum() for c in n)
+            f[f"{d}:neg"] = n in NEGATION
+        else:
+            f[f"{d}:pad"] = True
+    if i > 0:
+        f["bi-1"] = tokens[i - 1].lower() + "|" + lw
+    if i < len(tokens) - 1:
+        f["bi+1"] = lw + "|" + tokens[i + 1].lower()
+    # posisi dalam klausa (dipisah tanda baca / konjungsi)
+    k = i - 1
+    while k >= 0 and any(c.isalnum() for c in tokens[k]) and tokens[k].lower() not in {"tapi", "tetapi", "namun", "dan", "tp"}:
+        k -= 1
+    f["clause_pos"] = min(i - k, 6)
+    f["clause_has_neg"] = any(t.lower() in NEGATION for t in tokens[k + 1:min(len(tokens), i + 4)])
+    return f
+
+
+def sent_features(tokens, level="rich"):
+    return [token_features(tokens, i, level) for i in range(len(tokens))]
+
+
+def ner_predict(text, crf, level="rich"):
+    """Prediksi span NER untuk satu teks memakai model CRF. Mengembalikan (tokens, tags, spans)."""
+    toks = [t for t, _, _ in tokenize(text)]
+    if not toks:
+        return [], [], []
+    tags = crf.predict_single(sent_features(toks, level))
+    return toks, list(tags), bio_to_spans(text, tags)
+
+
+def consistency_category(ml_labels, ner_labels):
+    """Bandingkan himpunan label multilabel vs himpunan label dari span NER."""
+    a, b = set(ml_labels), set(ner_labels)
+    if a == b:
+        return "konsisten"
+    if not a or not b:
+        return "kontradiktif (salah satu kosong)"
+    if a & b:
+        return "sebagian konsisten"
+    return "kontradiktif"
+
 
 st.set_page_config(page_title="ALELDUL HoASA NLP App", layout="wide")
 
